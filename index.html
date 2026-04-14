@@ -1,0 +1,391 @@
+import React, { useMemo, useState } from "react";
+import { motion } from "framer-motion";
+import { CheckCircle2, RotateCcw, Eye, EyeOff } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+
+const organelles = [
+  {
+    id: "nucleo",
+    name: "Núcleo",
+    color: "#c084fc",
+    shape: "circle",
+    home: { x: 42, y: 38 },
+    tray: { x: 12, y: 20 },
+    size: 84,
+    description: "Contiene el ADN y dirige la actividad celular.",
+  },
+  {
+    id: "mitocondria",
+    name: "Mitocondria",
+    color: "#fb923c",
+    shape: "bean",
+    home: { x: 68, y: 58 },
+    tray: { x: 28, y: 58 },
+    size: 76,
+    description: "Produce energía para la célula.",
+  },
+  {
+    id: "golgi",
+    name: "Aparato de Golgi",
+    color: "#38bdf8",
+    shape: "stack",
+    home: { x: 70, y: 28 },
+    tray: { x: 20, y: 78 },
+    size: 76,
+    description: "Modifica, empaqueta y transporta sustancias.",
+  },
+  {
+    id: "rer",
+    name: "Retículo endoplasmático rugoso",
+    color: "#4ade80",
+    shape: "wavy",
+    home: { x: 24, y: 56 },
+    tray: { x: 42, y: 18 },
+    size: 86,
+    description: "Participa en la síntesis y transporte de proteínas.",
+  },
+  {
+    id: "lisosoma",
+    name: "Lisosoma",
+    color: "#f472b6",
+    shape: "dot",
+    home: { x: 28, y: 26 },
+    tray: { x: 54, y: 78 },
+    size: 46,
+    description: "Descompone desechos celulares.",
+  },
+  {
+    id: "membrana",
+    name: "Membrana celular",
+    color: "#22c55e",
+    shape: "ring",
+    home: { x: 50, y: 50 },
+    tray: { x: 74, y: 18 },
+    size: 250,
+    description: "Rodea y protege la célula. Regula lo que entra y sale.",
+  },
+];
+
+const slotTolerance = 8;
+
+function distance(a, b) {
+  return Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
+}
+
+function Shape({ shape, color, size, faded = false, outline = false }) {
+  const common = {
+    width: size,
+    height: size,
+    opacity: faded ? 0.22 : 1,
+    filter: outline ? "none" : "drop-shadow(0 6px 10px rgba(0,0,0,0.15))",
+  };
+
+  if (shape === "circle") {
+    return (
+      <div
+        style={{
+          ...common,
+          borderRadius: "999px",
+          background: outline ? "transparent" : color,
+          border: `3px dashed ${color}`,
+        }}
+      />
+    );
+  }
+
+  if (shape === "bean") {
+    return (
+      <div
+        style={{
+          ...common,
+          width: size,
+          height: size * 0.62,
+          borderRadius: "45% 55% 50% 50% / 55% 45% 55% 45%",
+          background: outline ? "transparent" : color,
+          border: `3px dashed ${color}`,
+          transform: "rotate(-12deg)",
+        }}
+      />
+    );
+  }
+
+  if (shape === "stack") {
+    return (
+      <div style={{ ...common, background: "transparent", border: "none", position: "relative" }}>
+        {[0, 1, 2, 3].map((i) => (
+          <div
+            key={i}
+            style={{
+              position: "absolute",
+              left: size * 0.14,
+              top: 10 + i * 14,
+              width: size * 0.72,
+              height: 12,
+              borderRadius: 999,
+              background: outline ? "transparent" : color,
+              border: `3px dashed ${color}`,
+            }}
+          />
+        ))}
+      </div>
+    );
+  }
+
+  if (shape === "wavy") {
+    return (
+      <svg width={size} height={size * 0.72} viewBox="0 0 100 70" style={common}>
+        <path
+          d="M8 18 C22 2, 36 34, 50 18 S78 2, 92 18"
+          fill="none"
+          stroke={color}
+          strokeWidth="8"
+          strokeDasharray={outline ? "8 8" : "0"}
+          strokeLinecap="round"
+        />
+        <path
+          d="M8 36 C22 20, 36 52, 50 36 S78 20, 92 36"
+          fill="none"
+          stroke={color}
+          strokeWidth="8"
+          strokeDasharray={outline ? "8 8" : "0"}
+          strokeLinecap="round"
+        />
+        <path
+          d="M8 54 C22 38, 36 70, 50 54 S78 38, 92 54"
+          fill="none"
+          stroke={color}
+          strokeWidth="8"
+          strokeDasharray={outline ? "8 8" : "0"}
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+
+  if (shape === "dot") {
+    return (
+      <div
+        style={{
+          ...common,
+          width: size,
+          height: size,
+          borderRadius: 999,
+          background: outline ? "transparent" : color,
+          border: `3px dashed ${color}`,
+        }}
+      />
+    );
+  }
+
+  if (shape === "ring") {
+    return (
+      <div
+        style={{
+          ...common,
+          width: size,
+          height: size,
+          borderRadius: "999px",
+          background: "transparent",
+          border: `10px ${outline ? "dashed" : "solid"} ${color}`,
+        }}
+      />
+    );
+  }
+
+  return null;
+}
+
+export default function App() {
+  const initialPositions = useMemo(() => {
+    const obj = {};
+    organelles.forEach((o) => {
+      obj[o.id] = { ...o.tray, placed: false };
+    });
+    return obj;
+  }, []);
+
+  const [positions, setPositions] = useState(initialPositions);
+  const [selected, setSelected] = useState(null);
+  const [feedback, setFeedback] = useState("Arrastra cada orgánulo al lugar correcto dentro de la célula.");
+  const [showHelp, setShowHelp] = useState(false);
+
+  const totalPlaced = Object.values(positions).filter((p) => p.placed).length;
+  const completed = totalPlaced === organelles.length;
+
+  const resetGame = () => {
+    setPositions(initialPositions);
+    setSelected(null);
+    setFeedback("Arrastra cada orgánulo al lugar correcto dentro de la célula.");
+  };
+
+  const handleDrop = (id, event) => {
+    event.preventDefault();
+    const cellRect = document.getElementById("cell-area")?.getBoundingClientRect();
+    if (!cellRect) return;
+
+    const x = ((event.clientX - cellRect.left) / cellRect.width) * 100;
+    const y = ((event.clientY - cellRect.top) / cellRect.height) * 100;
+
+    const organelle = organelles.find((o) => o.id === id);
+    const correct = distance({ x, y }, organelle.home) <= slotTolerance;
+
+    setPositions((prev) => ({
+      ...prev,
+      [id]: correct
+        ? { x: organelle.home.x, y: organelle.home.y, placed: true }
+        : { ...prev[id], placed: false },
+    }));
+
+    setFeedback(
+      correct
+        ? `✅ ${organelle.name} colocado correctamente.`
+        : `❌ ${organelle.name} no está en su lugar. Inténtalo de nuevo.`
+    );
+  };
+
+  const allowDrop = (event) => event.preventDefault();
+
+  const startDrag = (event, id) => {
+    event.dataTransfer.setData("text/plain", id);
+    setSelected(id);
+  };
+
+  const onCellDrop = (event) => {
+    const id = event.dataTransfer.getData("text/plain");
+    if (id) handleDrop(id, event);
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 p-6">
+      <div className="mx-auto grid max-w-7xl gap-6 lg:grid-cols-[320px_1fr]">
+        <Card className="rounded-2xl border-0 shadow-lg">
+          <CardHeader>
+            <CardTitle className="text-2xl">Puzle interactivo: la célula</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-slate-600">
+              El alumnado debe arrastrar cada orgánulo hasta su posición correcta. El programa ofrece
+              autocorrección inmediata.
+            </p>
+
+            <div className="rounded-2xl bg-slate-100 p-4">
+              <div className="mb-2 text-sm font-semibold">Progreso</div>
+              <div className="h-3 overflow-hidden rounded-full bg-white">
+                <div
+                  className="h-full rounded-full bg-slate-900 transition-all"
+                  style={{ width: `${(totalPlaced / organelles.length) * 100}%` }}
+                />
+              </div>
+              <div className="mt-2 text-sm text-slate-700">
+                {totalPlaced} de {organelles.length} piezas correctas
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Button className="w-full rounded-2xl" onClick={() => setShowHelp((v) => !v)}>
+                {showHelp ? <EyeOff className="mr-2 h-4 w-4" /> : <Eye className="mr-2 h-4 w-4" />}
+                {showHelp ? "Ocultar ayuda" : "Mostrar ayuda"}
+              </Button>
+              <Button variant="outline" className="w-full rounded-2xl" onClick={resetGame}>
+                <RotateCcw className="mr-2 h-4 w-4" /> Reiniciar
+              </Button>
+            </div>
+
+            <div className="rounded-2xl border bg-white p-4 text-sm text-slate-700">
+              {feedback}
+            </div>
+
+            {completed && (
+              <div className="rounded-2xl border border-green-200 bg-green-50 p-4 text-green-700">
+                <div className="flex items-center gap-2 font-semibold">
+                  <CheckCircle2 className="h-5 w-5" /> ¡Célula completada correctamente!
+                </div>
+                <p className="mt-2 text-sm">Ahora se puede repasar la función de cada orgánulo.</p>
+              </div>
+            )}
+
+            <div className="space-y-2 pt-2">
+              <div className="text-sm font-semibold">Piezas</div>
+              {organelles
+                .filter((o) => !positions[o.id].placed)
+                .map((o) => (
+                  <div
+                    key={o.id}
+                    draggable
+                    onDragStart={(e) => startDrag(e, o.id)}
+                    className="flex cursor-grab items-center gap-3 rounded-2xl border bg-white p-3 shadow-sm active:cursor-grabbing"
+                  >
+                    <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-slate-50">
+                      <Shape shape={o.shape} color={o.color} size={32} />
+                    </div>
+                    <div>
+                      <div className="text-sm font-semibold">{o.name}</div>
+                      <div className="text-xs text-slate-500">{o.description}</div>
+                    </div>
+                  </div>
+                ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-2xl border-0 shadow-lg">
+          <CardContent className="p-4 md:p-6">
+            <div
+              id="cell-area"
+              className="relative mx-auto aspect-square w-full max-w-[760px] overflow-hidden rounded-[32px] border bg-white"
+              onDrop={onCellDrop}
+              onDragOver={allowDrop}
+            >
+              <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_#fef3c7_0%,_#fde68a_42%,_#f8fafc_100%)]" />
+
+              <div className="absolute left-1/2 top-1/2 h-[78%] w-[78%] -translate-x-1/2 -translate-y-1/2 rounded-full border-[8px] border-emerald-500/70 bg-amber-100/80" />
+
+              {organelles.map((o) => {
+                const pos = positions[o.id];
+                const left = `${pos.x}%`;
+                const top = `${pos.y}%`;
+                const isPlaced = pos.placed;
+                const shapeSize = o.size;
+
+                return (
+                  <React.Fragment key={o.id}>
+                    {showHelp && !isPlaced && (
+                      <div
+                        className="absolute -translate-x-1/2 -translate-y-1/2"
+                        style={{ left: `${o.home.x}%`, top: `${o.home.y}%` }}
+                      >
+                        <div className="relative flex flex-col items-center gap-1">
+                          <Shape shape={o.shape} color={o.color} size={shapeSize} outline />
+                          <div className="rounded-full bg-white/90 px-2 py-1 text-[11px] font-medium shadow-sm">
+                            {o.name}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {isPlaced && (
+                      <motion.div
+                        initial={{ scale: 0.8, opacity: 0.6 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        className="absolute -translate-x-1/2 -translate-y-1/2"
+                        style={{ left, top }}
+                      >
+                        <div className="relative flex flex-col items-center gap-1">
+                          <Shape shape={o.shape} color={o.color} size={shapeSize} />
+                          <div className="rounded-full bg-white/90 px-2 py-1 text-[11px] font-medium shadow-sm">
+                            {o.name}
+                          </div>
+                        </div>
+                      </motion.div>
+                    )}
+                  </React.Fragment>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
